@@ -62,9 +62,10 @@ async function handleClaim(req, res) {
       signal: AbortSignal.timeout(120000),
     });
     const text = await up.text();
-    console.log(`claim address=${payload.address} nonce=${payload.nonce} faucet_http=${up.status} body=${text.slice(0, 500)}`);
+    const retryAfter = up.headers.get('retry-after');
+    console.log(`claim address=${payload.address} nonce=${payload.nonce} faucet_http=${up.status} retry_after=${retryAfter || ''} body=${text.slice(0, 500)}`);
     res.writeHead(200);
-    res.end(JSON.stringify({ ok: true, faucet_http: up.status, faucet_body: text.slice(0, 2000) }));
+    res.end(JSON.stringify({ ok: true, faucet_http: up.status, faucet_retry_after: retryAfter, faucet_body: text.slice(0, 2000) }));
   } catch (e) {
     console.log('claim ERR ' + ((e && e.message) || e));
     res.writeHead(502);
