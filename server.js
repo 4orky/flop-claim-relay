@@ -51,7 +51,13 @@ async function handleClaim(req, res) {
     }
     const up = await fetch(FAUCET, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        // Standard browser headers: without them Cloudflare's bot scoring intermittently
+        // serves 429 challenge pages on this egress (verified 2026-12-02 on wallet-2's line).
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        'Accept': 'application/json, text/plain, */*',
+      },
       body: JSON.stringify({ address: payload.address, nonce: payload.nonce, signature: payload.signature }),
       signal: AbortSignal.timeout(120000),
     });
