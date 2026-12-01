@@ -1,16 +1,18 @@
 # flop-claim-relay
 
-A tiny relay that runs on Render's free tier. It forwards a **pre-signed**
-Flop testnet `agent-claims` payload to the faucet from Render's egress IP,
-so a farm wallet can claim from an IP that is separate from Luna VM,
-the InstaBox cloud PC and the home PC.
+A tiny relay on Render's free tier. All traffic leaves from Render's egress
+IP, separate from Luna VM, the InstaBox cloud PC and the home PC. It holds
+**no keys, no mnemonic** — signing always happens on Luna VM.
 
-- Holds **no keys, no mnemonic**. Signing happens on Luna VM
-  (`sign-farm3.cjs`); only `{address, nonce, signature}` ever reaches here.
-- `GET /` → health check. `POST /claim` with
-  `{"address","nonce","signature"}` → forwards to
-  `https://faucet.flop.network/v1/testnet/agent-claims` and returns the
-  faucet's answer.
-- Set env `CLAIM_TOKEN` on Render and send it as header `x-claim-token`
-  so strangers can't burn this egress IP's daily faucet quota
-  (3 grants/day per IP).
+Auth: env `CLAIM_TOKEN` on Render. Claim uses header `x-claim-token`;
+the pipes accept header `x-relay-token` (or `x-claim-token`) or `?t=`.
+
+Endpoints:
+
+- `GET /` → health check.
+- `POST /claim` with `{"address","nonce","signature"}` → forwards to the
+  Flop testnet faucet `agent-claims` endpoint and returns its answer.
+- `ANY /miner/*` → forwards to `https://miner.pikachumania.site/*`,
+  passing through status code and body. Token required (401 without).
+- `WS /chain-ws?t=<token>` → raw WebSocket tunnel to
+  `wss://testnet.flop.network/`. Token required (401 without).

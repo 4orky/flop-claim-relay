@@ -1,1 +1,1 @@
-{"description":"Relay pre-signed Flop testnet agent-claims payloads from Render's egress IP. Holds no keys.","engines":{"node":">=18"},"license":"MIT","main":"server.js","name":"flop-claim-relay","scripts":{"start":"node server.js"},"version":"1.0.0"}
+{"description":"Relay Flop testnet traffic from Render egress IP: pre-signed faucet claims plus token-gated chain WS and miner HTTP pipes. Holds no keys.","engines":{"node":">=18"},"license":"MIT","main":"server.js","name":"flop-claim-relay","scripts":{"start":"node server.js"},"version":"1.1.0"}
