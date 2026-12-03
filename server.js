@@ -117,6 +117,64 @@ async function handleMiner(req, res, url) {
   }
 }
 
+// Generic token-gated proxy for *.flop.network hosts (Chat recon + indexer
+// + apiBase). Path shape: /flop/<host>/<rest...>?t=<token>. Added 2026-12-03
+// for the wallet-3 Chat script route: every Flop-server HTTP call this line
+// makes leaves from Render's egress, same as /claim and /chain-ws.
+async function handleFlop(req, res, url) {
+  if (!tokenOk(req, url)) {
+    res.writeHead(401);
+    res.end(JSON.stringify({ ok: false, error: 'unauthorized' }));
+    return;
+  }
+  const parts = url.pathname.slice('/flop/'.length).split('/');
+  const host = parts.shift() || '';
+  if (!/^[a-z0-9.-]+\.flop\.network$/.test(host) && host !== 'flop.network' && host !== 'live.138-201-203-184.sslip.io') {
+    res.writeHead(400);
+    res.end(JSON.stringify({ ok: false, error: 'host not allowed' }));
+    return;
+  }
+  const rest = '/' + parts.join('/');
+  const params = new URLSearchParams(url.searchParams);
+  params.delete('t');
+  const qs = params.toString();
+  const target = 'https://' + host + rest + (qs ? '?' + qs : '');
+  try {
+    const body = ['GET', 'HEAD'].includes(req.method) ? undefined : await readBody(req, 1048576);
+    const headers = {};
+    for (const [k, v] of Object.entries(req.headers)) {
+      if (['host', 'connection', 'content-length', 'x-relay-token', 'x-claim-token'].includes(k)) continue;
+      headers[k] = v;
+    }
+    if (!headers['user-agent']) {
+      headers['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+    }
+    const up = await fetch(target, {
+      method: req.method,
+      headers,
+      body,
+      signal: AbortSignal.timeout(120000),
+      redirect: 'manual',
+    });
+    const buf = Buffer.from(await up.arrayBuffer());
+    const ct = up.headers.get('content-type');
+    if (ct) res.setHeader('Content-Type', ct);
+    const loc = up.headers.get('location');
+    if (loc) res.setHeader('Location', loc);
+    res.writeHead(up.status);
+    res.end(buf);
+    console.log(`flop ${req.method} ${host}${rest} -> ${up.status}`);
+  } catch (e) {
+    console.log('flop ERR ' + ((e && e.message) || e));
+    if (!res.headersSent) {
+      res.writeHead(502);
+      res.end(JSON.stringify({ ok: false, error: String((e && e.message) || e) }));
+    } else {
+      res.destroy();
+    }
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   let url;
   try { url = new URL(req.url, 'http://relay.local'); } catch { url = null; }
@@ -134,6 +192,10 @@ const server = http.createServer(async (req, res) => {
   }
   if (path === '/miner' || path.startsWith('/miner/')) {
     await handleMiner(req, res, url);
+    return;
+  }
+  if (path === '/flop' || path.startsWith('/flop/')) {
+    await handleFlop(req, res, url);
     return;
   }
   if (path === '/chain-ws') {
